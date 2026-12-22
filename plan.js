@@ -86,7 +86,7 @@ function family(date) {
   return out;
 }
 
-const label = (book, ch) => `${NAMES[book]} ${ch.length > 1 ? ch[0] + '–' + ch[ch.length - 1] : ch[0]}`;
+const label = (book, ch) => `${NAMES[book]} ${ch.length > 2 ? ch[0] + '–' + ch[ch.length - 1] : ch.join(', ')}`;
 const short = (data, date) => today(data, date).items.map(i => label(i.book, i.chapters)).join(', ');
 
 window.Plan = { today, family, label, short, TRACKS, NAMES };
