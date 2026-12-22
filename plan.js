@@ -2,7 +2,7 @@
 (() => {
 const START = '2026-12-21';          // poniedziałek 1. wiersza karty
 const PACE_FROM = '2026-12-22';      // od tego dnia liczą się dni bez czytania
-const DEADLINE = '2027-12-21';       // cała Biblia w rok
+const DEADLINE = '2027-12-31';       // cała Biblia w rok
 const NAMES = ['Rodzaju','Wyjścia','Kapłańska','Liczb','Powtórzonego Prawa','Jozuego','Sędziów','Rut','1 Samuela','2 Samuela','1 Królów','2 Królów','1 Kronik','2 Kronik','Ezdrasza','Nehemiasza','Estery','Hioba','Psalmy','Przysłów','Kaznodziei','Pieśń nad Pieśniami','Izajasza','Jeremiasza','Lamentacje','Ezechiela','Daniela','Ozeasza','Joela','Amosa','Abdiasza','Jonasza','Micheasza','Nahuma','Habakuka','Sofoniasza','Aggeusza','Zachariasza','Malachiasza','Mateusza','Marka','Łukasza','Jana','Dzieje','Rzymian','1 Koryntian','2 Koryntian','Galatów','Efezjan','Filipian','Kolosan','1 Tesaloniczan','2 Tesaloniczan','1 Tymoteusza','2 Tymoteusza','Tytusa','Filemona','Hebrajczyków','Jakuba','1 Piotra','2 Piotra','1 Jana','2 Jana','3 Jana','Judy','Objawienie'];
 const GROUPS = ['Ewangelie', 'Listy', 'Prawo', 'Psalmy', 'Historia', 'Poezje', 'Proroctwa'];
 const SRC = [
