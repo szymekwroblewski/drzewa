@@ -32,6 +32,32 @@ async function push(cfg, data, sha) {
   return true;
 }
 
+/* Dla widżetu na iPhonie: tylko odhaczenia Biblii, w osobnym publicznym repozytorium.
+   Żadne inne dane tam nie trafiają. Błąd tutaj nie zatrzymuje zwykłej synchronizacji. */
+const STATUS_REPO = 'drzewa-czytanie', STATUS_FILE = 'czytanie.json', SENT = 'drzewo-widget';
+const sorted = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
+const statusOf = data => {
+  const family = Object.keys(data.bible.family || {}).filter(d => data.bible.family[d]).sort();
+  const days = [...new Set([...Object.keys(data.days).filter(d => data.days[d].bible), ...family, ...Object.values(data.bible.chapters).filter(d => d.includes('-'))])].sort();
+  return { chapters: sorted(data.bible.chapters), family: family.slice(-14), days: days.slice(-14) };
+};
+const widgetState = () => read(SENT, null);
+async function publishStatus(cfg, data) {
+  const repo = cfg.repo.split('/')[0] + '/' + STATUS_REPO, text = JSON.stringify(statusOf(data));
+  const last = widgetState();
+  if (last && last.ok && last.repo === repo && last.text === text) return;
+  try {
+    const at = { ...cfg, repo }, r = await gh(at, `/contents/${STATUS_FILE}`);
+    if (!r.ok && r.status !== 404) throw new Error('GitHub ' + r.status);
+    const old = r.ok ? await r.json() : null;
+    if (!old || fromB64(old.content) !== text) {
+      const put = await gh(at, `/contents/${STATUS_FILE}`, { method: 'PUT', body: JSON.stringify({ message: 'czytanie', content: toB64(text), ...(old ? { sha: old.sha } : {}) }) });
+      if (!put.ok) throw new Error('GitHub ' + put.status);
+    }
+    write(SENT, { ok: true, repo, text });
+  } catch (e) { write(SENT, { ok: false, repo, error: e.message }); }
+}
+
 /* Pobiera wersję z GitHuba, dokłada niewysłane akcje i odsyła. Jedna synchronizacja naraz. */
 let chain = Promise.resolve();
 function sync() {
@@ -48,6 +74,7 @@ function sync() {
       for (const op of later) { try { Logic.apply(data, op.path, clone(op.body)); } catch (e) {} }
       saveLocal(data);
       write(QUEUE, later);
+      await publishStatus(cfg, data);
       return;
     }
     throw new Error('GitHub: konflikt zapisu, spróbuj ponownie');
@@ -76,7 +103,7 @@ async function connect(repo, token) {
   write(QUEUE, []);   // przy łączeniu pierwszeństwo ma plik z GitHuba
   await sync();
 }
-function disconnect() { localStorage.removeItem(CFG); localStorage.removeItem(QUEUE); }
+function disconnect() { localStorage.removeItem(CFG); localStorage.removeItem(QUEUE); localStorage.removeItem(SENT); }
 
 async function importData(raw) {
   if (!raw || typeof raw !== 'object' || !raw.days || !raw.forests) throw new Error('To nie jest plik data.json z Drzewa postępów');
@@ -90,5 +117,5 @@ async function importData(raw) {
   saveLocal(data);
 }
 
-window.Store = { act, sync, view, local, config, connect, disconnect, importData };
+window.Store = { act, sync, view, local, config, connect, disconnect, importData, widgetState };
 })();

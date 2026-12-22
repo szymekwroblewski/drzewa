@@ -1202,7 +1202,7 @@ async function api(path, body) {
     if (body) Store.act(path, { ...body, today });
   } catch (e) { return { error: e.message }; }
   show();
-  try { await Store.sync(); show(); saved(); }
+  try { await Store.sync(); show(); saved(); syncState(); }
   catch (e) { status((Store.config() ? 'zapisane tylko tutaj, brak synchronizacji: ' : 'błąd: ') + e.message, true); }
   return {};
 }
@@ -1325,7 +1325,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) api(
 /* ============ dane i synchronizacja ============ */
 function syncState() {
   const c = Store.config();
-  $('sync-state').textContent = c ? `Synchronizacja z ${c.repo} włączona.` : 'Dane są zapisane tylko w tej przeglądarce.';
+  const w = c && Store.widgetState();
+  $('sync-state').textContent = (c ? `Synchronizacja z ${c.repo} włączona.` : 'Dane są zapisane tylko w tej przeglądarce.')
+    + (!w ? '' : w.ok ? ` Widżet: odhaczenia Biblii zapisane w ${w.repo}.` : ` Widżet: brak zapisu do ${w.repo} (${w.error}).`);
   $('sync-off').hidden = !c;
 }
 $('sync-form').addEventListener('submit', async e => {
