@@ -85,7 +85,8 @@ function localToday() {
 const reqToday = s => { try { return s ? parseDay(s) : localToday(); } catch (e) { return localToday(); } };
 function bibleDays(data) {
   const days = new Set(Object.keys(data.days).filter(k => data.days[k].bible));
-  for (const d of Object.values(data.bible.chapters)) days.add(d);
+  for (const [d, on] of Object.entries(data.bible.family || {})) if (on) days.add(d);
+  for (const d of Object.values(data.bible.chapters)) if (d.includes('-')) days.add(d);   // '0' = przeczytane wcześniej, bez dnia
   return days;
 }
 
@@ -164,6 +165,18 @@ function apply(data, path, body) {
         if (!(Number.isInteger(c) && c >= 1 && c <= CHAPTERS[book])) fail('bad chapter number');
         if (body.read) setDefault(data.bible.chapters, `${book}:${c}`, body.date);
         else delete data.bible.chapters[`${book}:${c}`];
+      }
+      break;
+    }
+    case '/api/family':
+      parseDay(body.date);
+      flip(setDefault(data.bible, 'family', {}), body.date);
+      break;
+    case '/api/before': {
+      for (const key of body.keys) {
+        const [b, c] = String(key).split(':').map(Number);
+        if (!(Number.isInteger(b) && b >= 0 && b < 66 && Number.isInteger(c) && c >= 1 && c <= CHAPTERS[b])) fail('bad chapter');
+        setDefault(data.bible.chapters, `${b}:${c}`, '0');
       }
       break;
     }

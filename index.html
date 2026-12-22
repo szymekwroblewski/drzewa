@@ -208,6 +208,11 @@
   .syncbox summary { cursor: pointer; }
   .syncbox input:not([type=file]) { width: 100%; margin-bottom: 6px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: var(--cream); font: inherit; }
   .syncbox button { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--cream); font: inherit; cursor: pointer; }
+  .rrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .rrow i { display: block; font-size: 12px; color: var(--dim); font-style: normal; }
+  .rrow button { flex: 0 0 auto; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--cream); font: inherit; font-size: 13px; cursor: pointer; }
+  .rrow button:disabled { opacity: .35; cursor: default; }
+  .rrow.now b { color: var(--yellow); }
 </style>
 </head>
 <body>
@@ -220,6 +225,7 @@
 <nav class="tabs">
   <a href="#/" id="tab-forest">Nawyki</a>
   <a href="#/inwestycje" id="tab-invest">Inwestycje</a>
+  <a href="#/czytanie" id="tab-read">Plan czytania</a>
   <a href="#/biblia" id="tab-bible">Biblia: rozdziały</a>
   <a href="#/plac" id="tab-plac">Plac</a>
 </nav>
@@ -246,6 +252,7 @@
       <div class="tools" id="tools-bible"></div>
       <div class="hint" id="hint-bible"></div>
       <button class="big" id="btn-bible"></button>
+      <a class="link" href="#/czytanie" id="plan-link"></a>
       <a class="link" href="#/biblia" id="bible-link">Odhacz rozdziały →</a>
       <div class="week" id="week-bible"></div>
       <div class="meta"><span id="streak-bible"></span><span id="count-bible"></span></div>
@@ -275,6 +282,10 @@
   <div id="plac-body"></div>
 </div>
 
+<div id="page-read" hidden>
+  <section class="plac"><h3>Dziś dla Ciebie</h3><div id="read-mine"></div></section>
+  <section class="plac"><h3>Z rodziną na czwartek</h3><div id="read-family"></div></section>
+</div>
 <div id="page-bible" hidden>
   <div class="bp-head">
     <h2>Biblia: przeczytane rozdziały</h2>
@@ -310,6 +321,7 @@
 
 <script src="logic.js"></script>
 <script src="store.js"></script>
+<script src="plan.js"></script>
 <script>
 "use strict";
 /* ============ tło: iskierki ============ */
@@ -725,7 +737,7 @@ const BUILTIN = [{ id: 'text', name: 'Tekst dzienny' }, { id: 'bible', name: 'Bi
 const titleOf = id => { const p = panelOf(id); return p ? p.name : (D.names[id] || BUILTIN.find(b => b.id === id).name); };
 const panelOf = id => D.panels.find(p => p.id === id);
 const fmtDate = k => parseKey(k).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' });
-const hasChapterOn = k => Object.values(D.bible.chapters).includes(k);
+const hasChapterOn = k => Object.values(D.bible.chapters).includes(k) || !!(D.bible.family || {})[k];
 
 function habitStats(h) {
   const set = doneSet(h), keys = [...set].sort();
@@ -1109,14 +1121,16 @@ $('isle-zoom').addEventListener('click', e => { if (zoomF) isleClick(zoomF, e); 
 $('zoom-tools').addEventListener('click', e => { if (zoomF) toolsClick(zoomF, e); });
 let curGroup = 'habit';
 function route() {
-  const h = location.hash, page = h === '#/biblia' ? 'bible' : h === '#/plac' ? 'plac' : 'forest';
+  const h = location.hash, page = h === '#/czytanie' ? 'read' : h === '#/biblia' ? 'bible' : h === '#/plac' ? 'plac' : 'forest';
   curGroup = h === '#/inwestycje' ? 'invest' : 'habit';
   $('page-forest').hidden = page !== 'forest';
   $('page-bible').hidden = page !== 'bible';
+  $('page-read').hidden = page !== 'read';
   $('page-plac').hidden = page !== 'plac';
   $('tab-forest').className = page === 'forest' && curGroup === 'habit' ? 'on' : '';
   $('tab-invest').className = page === 'forest' && curGroup === 'invest' ? 'on' : '';
   $('tab-bible').className = page === 'bible' ? 'on' : '';
+  $('tab-read').className = page === 'read' ? 'on' : '';
   $('tab-plac').className = page === 'plac' ? 'on' : '';
   $('lead').textContent = curGroup === 'invest'
     ? 'Wpisz, ile masz łącznie. Za każdy krok ilości (domyślnie BTC 0,01, ETH 0,01, SOL 1, LINK 1, BNB 0,01) dostajesz nasionko i zaznaczasz jedno pole z lewitującą monetą. Poza BTC policzysz też zysk ze stakingu.'
@@ -1141,12 +1155,41 @@ function renderPlac() {
     return `<section class="plac"><h3>${esc(titleOf(id))}</h3><div class="sub">${n ? `${n} ${n === 1 ? 'murowany dom' : 'murowane domy'}` : 'Jeszcze pusto'}. Następny dom za ${left} nasion (zdobyto ${earned}).</div>${svg}${arch}</section>`;
   }).join('');
 }
+const shortDay = k => parseKey(k).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'numeric' });
+function renderRead() {
+  const today = todayKey(), p = Plan.today(D, today), f = Plan.family(today);
+  $('plan-link').textContent = 'Na dziś: ' + Plan.short(D, today) + ' →';
+  $('read-mine').innerHTML = `<div class="sub">${p.group} · ${p.overdue ? 'zaległych fragmentów: ' + p.overdue : 'bez zaległości'}${p.lazy > 1 ? ` · dni bez czytania w tym tygodniu: ${p.missed}, więc dziś większa porcja` : ''}</div>`
+    + `<div class="sub">Cała Biblia do ${fmtDate(p.deadline)}: przeczytane ${1189 - p.chaptersLeft} z 1189 rozdziałów, zostało ${p.daysLeft} dni. ${p.need > 1 ? `Żeby zdążyć, potrzeba ${p.need} fragmentów dziennie.` : p.chaptersLeft ? 'Wystarczy jeden fragment dziennie.' : 'Gotowe!'}</div>`
+    + p.items.map((i, n) => `<div class="rrow"><div><b>${Plan.label(i.book, i.chapters)}</b><i>${i.group}${i.late ? ' · z zaległości' : ''}</i></div>${i.done ? '<span>✓ przeczytane</span>' : `<button data-read="${n}">Przeczytane</button>`}</div>`).join('');
+  if (!f.days.length) {
+    $('read-family').innerHTML = `<div class="sub">Brak fragmentu na tydzień od ${fmtDate(f.monday)}. <a class="link" target="_blank" rel="noopener" href="https://wol.jw.org/pl/wol/meetings/r12/lp-p">Sprawdź program na WOL</a> i poproś o uzupełnienie.</div>`;
+    return;
+  }
+  const done = D.bible.family || {};
+  $('read-family').innerHTML = `<div class="sub">${Plan.label(f.book, f.chapters)} · zebranie ${fmtDate(f.thursday)}</div>`
+    + f.days.map(d => `<div class="rrow${d.date === today ? ' now' : ''}"><div><b>${Plan.NAMES[f.book]} ${d.text}</b><i>${d.date === today ? 'dziś' : shortDay(d.date)}</i></div><button data-fam="${d.date}"${d.date > today ? ' disabled' : ''}>${done[d.date] ? '✓ przeczytane' : 'Przeczytane'}</button></div>`).join('');
+}
+$('read-mine').addEventListener('click', e => {
+  const b = e.target.closest('[data-read]');
+  if (!b) return;
+  const i = Plan.today(D, todayKey()).items[b.dataset.read];
+  api('/api/chapter', { book: i.book, chapters: i.chapters, read: true, date: todayKey() });
+});
+$('read-family').addEventListener('click', async e => {
+  const b = e.target.closest('[data-fam]');
+  if (!b) return;
+  const f = Plan.family(todayKey()), date = b.dataset.fam, was = !!(D.bible.family || {})[date];
+  await api('/api/family', { date });
+  if (!was && date === f.thursday) api('/api/chapter', { book: f.book, chapters: f.chapters, read: true, date });
+});
 function render() {
   if (!D) return;
   route();
   renderForest();
   renderBible();
   renderPlac();
+  renderRead();
 }
 window.addEventListener('hashchange', () => { if (D) render(); else route(); window.scrollTo(0, 0); });
 
@@ -1295,10 +1338,16 @@ $('sync-off').addEventListener('click', () => { Store.disconnect(); syncState();
 $('imp').addEventListener('click', () => $('imp-file').click());
 $('imp-file').addEventListener('change', async () => {
   const file = $('imp-file').files[0];
-  if (file && confirm('Zastąpić obecne dane zawartością tego pliku?')) {
-    try { await Store.importData(JSON.parse(await file.text())); await api('/api/data'); }
-    catch (err) { alert(err.message); }
-  }
+  try {
+    const json = file && JSON.parse(await file.text());
+    if (json && Array.isArray(json.readBefore)) {
+      const res = await api('/api/before', { keys: json.readBefore });
+      alert(res.error || `Dodano przeczytane rozdziały (${json.readBefore.length}).`);
+    } else if (json && confirm('Zastąpić obecne dane zawartością tego pliku?')) {
+      await Store.importData(json);
+      await api('/api/data');
+    }
+  } catch (err) { alert(err.message); }
   $('imp-file').value = '';
 });
 $('exp').addEventListener('click', () => {
